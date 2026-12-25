@@ -54,6 +54,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0
+          pipx install uv==0.11.19 # pebble-tool needs it to set up the SDK
           pipx install pebble-tool==5.5.1
           pebble sdk install 4.44
 
