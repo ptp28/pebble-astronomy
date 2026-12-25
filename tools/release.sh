@@ -77,5 +77,5 @@ Astronomy $version is ready: $PWD/$package
 Next:
   1. Test it on your watch:  pebble install --cloudpebble
   2. Push the code and tag:  git push origin main $tag
-  3. Upload the package:     https://developer.repebble.com/dashboard
+  3. Publish to the store:   https://github.com/ptp28/pebble-astronomy/actions/workflows/publish.yml
 DONE

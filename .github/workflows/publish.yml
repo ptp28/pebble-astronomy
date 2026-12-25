@@ -1,0 +1,101 @@
+# Publishes the version in package.json to the Pebble store, from its tag.
+# Start it by hand: Actions > Publish > Run workflow, on the main branch.
+# The store only accepts runs of this file on main, so a tag can't trigger it.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: What changed in this version
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: publish
+
+env:
+  APP_ID: fd58b0f29f744fa5b1a071da
+  APP_UUID: 72b9a76a-a5af-421c-bcaf-9d64a86524ab
+  STORE: https://appstore-api.repebble.com
+
+jobs:
+  # This job has no id-token, so nothing it installs can get a store token.
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the version and switch to its tag
+        id: version
+        run: |
+          version=$(jq -er .version package.json)
+          if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::There is no tag v$version. Run tools/release.sh and push the tag first."
+            exit 1
+          fi
+          published=$(curl -fsS "$STORE/api/v1/apps/uuid/$APP_UUID" | jq -er '.data[0].latest_release.version')
+          if [ "$version" = "$published" ]; then
+            echo "::error::$version is already in the store."
+            exit 1
+          fi
+          git checkout --quiet "v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install the Pebble SDK
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0
+          pipx install pebble-tool==5.5.1
+          pebble sdk install 4.44
+
+      - name: Build
+        run: |
+          pebble build
+          mv build/*.pbw astronomy.pbw
+
+      - name: Check the package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          unzip -p astronomy.pbw appinfo.json | jq -e --arg version "$VERSION" --arg uuid "$APP_UUID" '
+            .versionLabel == $version and .uuid == $uuid and
+            (.targetPlatforms | sort) == ["emery", "gabbro"]'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pbw
+          path: astronomy.pbw
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pbw
+
+      - name: Upload to the store
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORE" | jq -er .value)
+          echo "::add-mask::$token"
+          curl -sS --fail-with-body -H "Authorization: Bearer $token" \
+            --form-string "version=$VERSION" --form-string "releaseNotes=$NOTES" \
+            --form-string isPublished=true -F "pbwFile=@astronomy.pbw" \
+            "$STORE/api/dashboard/apps/$APP_ID/releases"

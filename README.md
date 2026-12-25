@@ -31,6 +31,8 @@ tools/release.sh 1.0.1
 
 This checks the project, sets the version, builds, and creates a commit and tag. It doesn't push or upload anything; it prints those steps at the end.
 
+After pushing the tag, start the **Publish** workflow on GitHub (Actions > Publish > Run workflow). It builds the tagged version and publishes it to the Pebble store.
+
 ## Layout
 
 | Path | What it does |
