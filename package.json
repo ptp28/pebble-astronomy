@@ -1,0 +1,43 @@
+{
+  "name": "astronomy",
+  "author": "Parth Parikh",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Astronomy",
+    "uuid": "72b9a76a-a5af-421c-bcaf-9d64a86524ab",
+    "projectType": "moddable",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "messageKeys": [
+      "REQUEST",
+      "LOCATION",
+      "LABEL"
+    ],
+    "resources": {
+      "media": []
+    },
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To show where you are on the globe",
+        "required": false
+      }
+    ],
+    "configPage": "config.html",
+    "capabilities": [
+      "configurable"
+    ]
+  }
+}

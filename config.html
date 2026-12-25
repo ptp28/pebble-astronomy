@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astronomy settings</title>
+<style>
+	:root { color-scheme: light dark; --page: #f2f2f7; --card: #fff; --text: #111; --soft: #5c5c66; --line: #d9d9e0; }
+	@media (prefers-color-scheme: dark) {
+		:root { --page: #000; --card: #1c1c1e; --text: #f5f5f7; --soft: #a5a5ad; --line: #38383c; }
+	}
+	body { margin: 0; padding: 24px 16px; background: var(--page); color: var(--text); font: 17px/1.4 system-ui, sans-serif; }
+	fieldset { margin: 0 auto; padding: 0; max-width: 480px; border: 0; }
+	legend { padding: 0 0 12px; font-size: 20px; font-weight: 600; }
+	label { display: flex; gap: 14px; align-items: center; padding: 14px 16px; background: var(--card); }
+	label:first-of-type { border-radius: 12px 12px 0 0; border-bottom: 1px solid var(--line); }
+	label:last-of-type { border-radius: 0 0 12px 12px; }
+	input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: #0a6cd6; }
+	small { display: block; color: var(--soft); font-size: 14px; }
+	#status { max-width: 480px; min-height: 1.4em; margin: 12px auto; color: var(--soft); font-size: 14px; }
+</style>
+</head>
+<body>
+<fieldset id="options" disabled>
+	<legend>Show under the time</legend>
+	<label><input type="radio" name="label" value="location">
+		<span>Location<small>Coordinates, or the time zone if there is no location</small></span></label>
+	<label><input type="radio" name="label" value="timezone">
+		<span>Time zone<small>City and UTC offset. Your location isn’t used.</small></span></label>
+</fieldset>
+<p id="status" role="status">Connecting…</p>
+<script>
+	const options = document.getElementById("options");
+	const status = document.getElementById("status");
+	const ATTEMPTS = 5;
+	const UNAVAILABLE = "Can't reach the watchface. Make sure Astronomy is showing on your watch, then close and reopen this page.";
+	let loading = false;
+
+	// Asks the phone-side script, and fails if there is no valid answer within 3 seconds.
+	async function ask(message) {
+		const timeout = new Promise((resolve, reject) => setTimeout(reject, 3000, new Error("no reply")));
+		const reply = await Promise.race([Pebble.sendMessage("pkjs", message), timeout]);
+		if (!reply || !reply.label)
+			throw new Error("bad reply");
+		return reply.label;
+	}
+
+	function select(value) {
+		options.querySelector(`input[value="${value}"]`).checked = true;
+	}
+
+	async function load() {
+		if (loading)
+			return;
+		loading = true;
+		for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+			try {
+				select(await ask({ type: "get" }));
+				options.disabled = false;
+				status.textContent = "";
+				return;
+			}
+			catch (error) {
+				await new Promise(resolve => setTimeout(resolve, 500));
+			}
+		}
+		loading = false;
+		status.textContent = UNAVAILABLE;
+	}
+
+	options.addEventListener("change", async event => {
+		const value = event.target.value;
+		status.textContent = "Saving…";
+		try {
+			if (await ask({ type: "set", label: value }) !== value)
+				throw new Error("not saved");
+			status.textContent = "Saved";
+		}
+		catch (error) {
+			status.textContent = "Could not save. Please try again.";
+		}
+	});
+
+	// "ready" only comes once the watchface's phone-side script is running.
+	Pebble.addEventListener("ready", load);
+	setTimeout(() => {
+		if (!loading)
+			status.textContent = UNAVAILABLE;
+	}, 6000);
+</script>
+</body>
+</html>

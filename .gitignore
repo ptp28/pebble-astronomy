@@ -1,0 +1,9 @@
+# Build output
+build/
+.lock-waf*
+node_modules/
+# Generated from the ffi block in src/embeddedjs/manifest.json
+src/c/mc.ffi.c
+
+.DS_Store
+__pycache__/
