@@ -23,6 +23,14 @@ pebble build
 pebble install --emulator emery    # or gabbro
 ```
 
+## Release
+
+```sh
+tools/release.sh 1.0.1
+```
+
+This checks the project, sets the version, builds, and creates a commit and tag. It doesn't push or upload anything; it prints those steps at the end.
+
 ## Layout
 
 | Path | What it does |
@@ -33,6 +41,7 @@ pebble install --emulator emery    # or gabbro
 | `src/c/` | Starts the JavaScript engine and reads the time zone name |
 | `src/embeddedjs/assets/world.bin` | The world map |
 | `tools/make_map.py` | Makes the map from a relief image |
+| `tools/release.sh` | Prepares a release |
 | `store/` | Store listing draft and screenshots |
 
 ## Map
